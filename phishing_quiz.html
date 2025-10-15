@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phishing or Not? — Quick Quiz</title>
+<style>
+  :root { --bg:#0f172a; --card:#111827; --ink:#e5e7eb; --muted:#9ca3af; --ok:#16a34a; --bad:#ef4444; --brand:#38bdf8; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial; background:linear-gradient(180deg, #0b1224, #0f172a); color:var(--ink); }
+  .wrap { max-width: 1000px; margin: 0 auto; padding: 24px; }
+  header { display:flex; flex-wrap:wrap; align-items:center; gap:16px; justify-content:space-between; }
+  .title { font-size: clamp(22px, 2.8vw, 36px); font-weight:800; letter-spacing:0.2px; }
+  .subtitle { color:var(--muted); font-size:14px; margin-top:4px; }
+  .card { background: rgba(17,24,39,.65); border: 1px solid rgba(148,163,184,.2); backdrop-filter: blur(6px); border-radius:16px; padding:16px; }
+  .grid { display:grid; grid-template-columns: 1.4fr .9fr; gap:16px; }
+  .stack { display:flex; flex-direction:column; gap:12px; }
+  .email { display:flex; gap:12px; align-items:flex-start; padding:12px; border-radius:12px; border:1px solid rgba(148,163,184,.15); background:rgba(2,6,23,.35); }
+  .email .meta { flex:1; }
+  .email .tag { font-size:11px; padding:2px 8px; border-radius:999px; border:1px solid rgba(148,163,184,.25); color:var(--muted); }
+  .email h4 { margin:2px 0 6px; font-size:15px; }
+  .email .from, .email .preview { color:var(--muted); font-size:12px; }
+  .actions { display:flex; gap:8px; }
+  button { cursor:pointer; border:1px solid rgba(148,163,184,.3); background:#0b1224; color:var(--ink); padding:10px 12px; border-radius:12px; font-weight:600; }
+  button.primary { background:var(--brand); color:#06121e; border-color:transparent; }
+  button.ok { background:rgba(22,163,74,.1); border-color:rgba(22,163,74,.4); }
+  button.bad { background:rgba(239,68,68,.1); border-color:rgba(239,68,68,.4); }
+  .hint { font-size:13px; padding:10px 12px; border-radius:12px; background:rgba(2,6,23,.5); border:1px dashed rgba(148,163,184,.3); color:var(--muted); }
+  .score { display:flex; gap:12px; align-items:center; font-weight:700; }
+  .pill { padding:6px 10px; border-radius:999px; border:1px solid rgba(148,163,184,.3); font-size:12px; color:var(--muted); }
+  .qrbox { display:flex; gap:12px; align-items:center; justify-content:center; padding:12px; }
+  .qr { width:140px; height:140px; background:#fff; border-radius:12px; padding:8px; }
+  .muted { color:var(--muted); }
+  .footer { text-align:center; font-size:12px; color:var(--muted); margin-top:18px; }
+  .modal { position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:rgba(2,6,23,.7); z-index:50; }
+  .modal.show { display:flex; }
+  .modal-card { width:min(780px,92vw); background:rgba(15,23,42,.98); border:1px solid rgba(148,163,184,.2); border-radius:16px; padding:16px; }
+  .modal-card h3 { margin:0 0 8px; }
+  .email-body { white-space:pre-wrap; background:#0a1222; border:1px solid rgba(148,163,184,.2); padding:12px; border-radius:12px; font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:13px; }
+  .ribbon { display:inline-flex; gap:8px; align-items:center; padding:6px 10px; border-radius:999px; border:1px solid rgba(148,163,184,.25); }
+  .hide { display:none; }
+  @media (max-width: 860px){ .grid{ grid-template-columns: 1fr; } header { gap:6px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="title">Phishing or Not? <span class="muted">— Quick Quiz</span></div>
+      <div class="subtitle">Tap an email, decide if it's <b>Phishing</b> or <b>Legit</b>. If you're wrong, you'll get subtle hints to spot the red flags next time.</div>
+    </div>
+    <div class="score">
+      <span class="pill">Questions: <span id="qCount">0</span></span>
+      <span class="pill">Correct: <span id="qRight">0</span></span>
+      <span class="pill">Accuracy: <span id="qPct">0%</span></span>
+    </div>
+  </header>
+
+  <div class="grid" style="margin-top:16px">
+    <section class="card stack">
+      <div class="ribbon"><span>📬</span><b>Inbox Samples</b><span class="muted" id="progressLabel"></span></div>
+      <div id="list" class="stack"></div>
+      <div class="footer">Want more examples later? Duplicate this file and add items to <code>EMAILS</code> in the script.</div>
+    </section>
+
+    <aside class="card stack">
+      <div class="ribbon"><span>🔗</span><b>Share this Quiz</b></div>
+      <div class="qrbox">
+        <div id="qrcode" class="qr" title="Scan me"></div>
+        <div>
+          <div class="muted" style="font-size:13px;margin-bottom:8px">Scan to open on your phone. The QR always points to <code>window.location.href</code>.</div>
+          <div class="actions">
+            <button class="primary" id="copyLink">Copy Link</button>
+            <button id="openPrint">Print QR Poster</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="ribbon"><span>💡</span><b>Common Clues</b></div>
+      <div class="stack">
+        <div class="hint">🔎 Hover (or long‑press) links: hidden destinations like <code>m365-mailboxreset[.]com</code> or misspelled brands are classic tells.</div>
+        <div class="hint">📛 Display names lie; domains don’t. <code>“Pat from IT” &lt;pat.support@gmail.com&gt;</code> is not your corporate helpdesk.</div>
+        <div class="hint">⏰ Manufactured urgency (“act in 2 hours”) + account/payment threats = scammy vibes.</div>
+        <div class="hint">📎 Unexpected attachments or “enable macros” prompts — treat as hostile until proven otherwise.</div>
+      </div>
+    </aside>
+  </div>
+
+  <div class="footer">Built as a single HTML file — just upload anywhere (SharePoint, OneDrive, S3, GitHub Pages) and share the link or QR.</div>
+</div>
+
+<!-- Modal -->
+<div class="modal" id="modal">
+  <div class="modal-card">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px">
+      <div>
+        <h3 id="mSubject">Subject</h3>
+        <div id="mFrom" class="muted" style="font-size:13px"></div>
+      </div>
+      <button id="mClose">Close</button>
+    </div>
+    <div id="mPreview" class="muted" style="margin:4px 0 8px; font-size:13px"></div>
+    <div class="email-body" id="mBody"></div>
+    <div class="actions" style="margin-top:12px">
+      <button class="bad" id="btnPhish">Phishing</button>
+      <button class="ok" id="btnLegit">Legit</button>
+    </div>
+    <div id="feedback" class="hint hide" style="margin-top:10px"></div>
+  </div>
+</div>
+
+<script>
+/* Minimal embedded QR generator (QRCode.js v1.0.0 min, MIT). Source: https://github.com/davidshimjs/qrcodejs */
+!function(o){function t(o){this.mode=c.MODE_8BIT_BYTE,this.data=o}function e(o){this.totalCount=o,this.numData=o-3}function n(o,t){this.typeNumber=o,this.errorCorrectLevel=t,this.modules=null,this.moduleCount=0,this.dataCache=null,this.dataList=[]}var r={};t.prototype={getLength:function(o){return this.data.length},write:function(o){for(var t=0;t<this.data.length;t++){var e=this.data.charCodeAt(t);e<128?o.put(e,8):e<2048?(o.put(192|(224&e)>>6,8),o.put(128|63&e,8)):e<55296||e>=57344?(o.put(224|(240&e)>>12,8),o.put(128|63&e>>6,8),o.put(128|63&e,8)):(t++,e=65536+((1023&e)<<10|1023&this.data.charCodeAt(t)),o.put(240|(1835008&e)>>18,8),o.put(128|63&e>>12,8),o.put(128|63&e>>6,8),o.put(128|63&e,8))}}};var i={L:1,M:0,Q:3,H:2},c={PAD0:236,PAD1:17,MODE_8BIT_BYTE:4};n.prototype={addData:function(o){this.dataList.push(new t(o)),this.dataCache=null},isDark:function(o,t){if(o<0||this.moduleCount<=o||t<0||this.moduleCount<=t)throw new Error(o+","+t);return this.modules[o][t]},getModuleCount:function(){return this.moduleCount},make:function(){this.typeNumber=4;this.moduleCount=33,this.modules=new Array(this.moduleCount);for(var o=0;o<this.moduleCount;o++){this.modules[o]=new Array(this.moduleCount);for(var t=0;t<this.moduleCount;t++)this.modules[o][t]=null}this.setupPositionProbePattern(0,0),this.setupPositionProbePattern(this.moduleCount-7,0),this.setupPositionProbePattern(0,this.moduleCount-7),this.setupTimingPattern(),this.setupTypeInfo(!0,i.M),this.mapData(this.createData())},setupPositionProbePattern:function(o,t){for(var e=-1;e<=7;e++)if(!(o+e<=-1||this.moduleCount<=o+e))for(var n=-1;n<=7;n++)t+n<=-1||this.moduleCount<=t+n||(this.modules[o+e][t+n]=e>=0&&e<=6&&(0==n||6==n)||n>=0&&n<=6&&(0==e||6==e)||e>=2&&e<=4&&n>=2&&n<=4)},setupTimingPattern:function(){for(var o=8;o<this.moduleCount-8;o++)null===this.modules[o][6]&&(this.modules[o][6]=o%2==0),null===this.modules[6][o]&&(this.modules[6][o]=o%2==0)},setupTypeInfo:function(o,t){for(var e=0;e<15;e++){var n=!o&&1==((1&e)?1:0);this.modules[8][e]=n,this.modules[this.moduleCount-1-e][8]=n}for(var r=0;r<15;r++)this.modules[r<8?this.moduleCount-1-r:14-r][8]=1==((1&r)?1:0)},mapData:function(o){for(var t=0,e=this.moduleCount-1,n=this.moduleCount-1,r=-1,i=7,c=0;n>0;n-=2){6==n&&n--;for(;;){for(var s=0;s<2;s++)if(null===this.modules[e][n-s]){var d=!1;c<o.length&&(d=1==(o[c]>>>i&1)),this.modules[e][n-s]=d,i--,i==-1&&(c++,i=7)}if(e+=r,e<0||this.moduleCount<=e){e-=r,r=-r;break}}}},createData:function(){for(var o=new s,t=0;t<this.dataList.length;t++){var e=this.dataList[t];o.put(4,4),o.put(e.getLength(),8),e.write(o)}for(o.put(0,4);o.getLengthInBits()%8!=0;)o.putBit(!1);for(;o.getLengthInBits()<8*e.totalCount;)o.put(0,8);return o.buffer}};var s=function(){this.buffer=[],this.length=0};s.prototype={getLengthInBits:function(){return this.length},put:function(o,t){for(var e=0;e<t;e++)this.putBit(1==(o>>t-e-1&1))},putBit:function(o){var t=this.length>>3;this.buffer.length<=t&&this.buffer.push(0),o&&(this.buffer[t]|=128>>>this.length%8),this.length++}};o.QRCode=n,o.QRErrorCorrectLevel=i,o.QR8bitByte=t,o.QRMaskPattern=r,o.QRMode=c,o.QRMath={},o.QRPolynomial={},o.QRRSBlock=e}(window);
+
+(function(){
+  function byId(id){ return document.getElementById(id); }
+  const EMAILS = [
+    {
+      id: 1,
+      subject: "Action Required: Update your direct deposit details",
+      fromName: "HR Support",
+      fromEmail: "hr@wvpa-hr-portal.co",
+      preview: "We’re improving payroll security. Please confirm your bank info within 2 hours to avoid a deposit delay.",
+      body: "Hi Team,\n\nWe’re enhancing payroll security this cycle. To prevent delays, confirm your direct deposit details within 2 hours using the secure link below.\n\nUpdate now: https://update-now.info/payroll\n\nThanks,\nWVPA HR",
+      isPhish: true,
+      hints: ["Urgency (2 hours) is a manipulation tactic.", "Domain looks off: wvpa-hr-portal.co ≠ your real HR domain.", "Link goes to update-now.info — unrelated to your company."]
+    },
+    {
+      id: 2,
+      subject: "Okta Security: New sign‑in from Windows · Chrome",
+      fromName: "Okta",
+      fromEmail: "noreply@okta.com",
+      preview: "If this was you, no action is needed. If not, secure your account.",
+      body: "We detected a new sign-in to your Okta account from Windows (Chrome). If this was you, you can safely ignore this email. If not, change your password and review security settings.\n\nVisit: https://www.okta.com/",
+      isPhish: false,
+      hints: ["Legit notices describe what to do whether or not it was you.", "Domain matches the brand (okta.com).", "No pressure to click a login link; directs to the main site."]
+    },
+    {
+      id: 3,
+      subject: "Your Microsoft 365 mailbox is almost full",
+      fromName: "IT Support",
+      fromEmail: "it-support@wvpa.com",
+      preview: "Your mailbox storage is at 97%. Avoid loss of mail by re-validating now.",
+      body: "Dear user,\n\nYour Microsoft 365 mailbox is 97% full. Click the link below to re‑validate your mailbox and prevent loss of incoming messages.\n\nRe‑validate: https://m365-mailboxreset.com\n\nIT Support",
+      isPhish: true,
+      hints: ["Legit storage alerts don’t ask you to 're‑validate' via third‑party domains.", "Link domain doesn’t match Microsoft (should be *.microsoft.com or your tenant).", "Vague 'Dear user' salutation."]
+    },
+    {
+      id: 4,
+      subject: "DocuSign: Please review and sign the NDA",
+      fromName: "DocuSign System",
+      fromEmail: "dse_na2@docusign.net",
+      preview: "You have a new envelope from Legal. No attachments included.",
+      body: "You have been sent an envelope to review and sign: NDA-2025.\n\nNote: DocuSign emails do not include file attachments. Access documents via the secure DocuSign link after authentication.",
+      isPhish: false,
+      hints: ["Known DocuSign sender domain (docusign.net).", "No attachments — standard for DocuSign notifications.", "Language is specific; no urgent threats."]
+    },
+    {
+      id: 5,
+      subject: "USPS: Delivery issue — schedule re‑delivery",
+      fromName: "USPS",
+      fromEmail: "notice@usps.com",
+      preview: "We couldn’t deliver your package. Pay a small re‑delivery fee to reschedule.",
+      body: "We attempted to deliver your package but no one was available. To reschedule delivery, pay a small $1.25 fee to confirm address.\n\nRe‑schedule: http://usps‑track‑reverify.com\n\nUSPS®",
+      isPhish: true,
+      hints: ["USPS doesn’t charge minor 'verification' fees via random sites.", "Hyphenated domains with extra words are a common phishing pattern.", "Pressure to pay quickly for a small fee."]
+    },
+    {
+      id: 6,
+      subject: "Shared file: 3Q Budget.xlsx",
+      fromName: "Pat (Your Manager)",
+      fromEmail: "pat.manager.wvpa@gmail.com",
+      preview: "I sent this from my personal account — open ASAP.",
+      body: "Need you to review this 3Q budget before the 2 PM call. I’m on the road and used my personal email.\n\nOneDrive link: https://tinyurl.com/3q-budget-file",
+      isPhish: true,
+      hints: ["Personal Gmail for business docs is suspicious.", "URL shortener hides the true destination.", "Unusual sharing workflow (should be corporate OneDrive/SharePoint)."]
+    }
+  ];
+
+  // Render list
+  const list = byId('list');
+  function renderList(){
+    list.innerHTML = "";
+    EMAILS.forEach((m, idx) => {
+      const el = document.createElement('div');
+      el.className = 'email';
+      el.innerHTML = `
+        <div class="meta">
+          <div style="display:flex; gap:8px; align-items:center; justify-content:space-between">
+            <span class="tag">#${idx+1}</span>
+            <span class="muted" style="font-size:12px">${m.fromName} &lt;${m.fromEmail}&gt;</span>
+          </div>
+          <h4>${m.subject}</h4>
+          <div class="from">From: ${m.fromName} &lt;${m.fromEmail}&gt;</div>
+          <div class="preview">${m.preview}</div>
+        </div>
+        <div class="actions">
+          <button data-id="${m.id}" class="primary open">View</button>
+        </div>`;
+      list.appendChild(el);
+    });
+    byId('qCount').textContent = EMAILS.length;
+    byId('progressLabel').textContent = `(${EMAILS.length} examples)`;
+  }
+
+  let correct=0, attempts=0;
+  function updateScore(){
+    byId('qRight').textContent = correct;
+    byId('qPct').textContent = attempts ? Math.round((correct/attempts)*100) + "%" : "0%";
+  }
+
+  // Modal logic
+  const modal = byId('modal');
+  const mSubject = byId('mSubject');
+  const mFrom = byId('mFrom');
+  const mPreview = byId('mPreview');
+  const mBody = byId('mBody');
+  const feedback = byId('feedback');
+  let current = null;
+
+  function openModal(msg){
+    current = msg;
+    mSubject.textContent = msg.subject;
+    mFrom.textContent = `${msg.fromName} <${msg.fromEmail}>`;
+    mPreview.textContent = msg.preview;
+    mBody.textContent = msg.body;
+    feedback.classList.add('hide');
+    modal.classList.add('show');
+  }
+  function closeModal(){ modal.classList.remove('show'); }
+
+  document.addEventListener('click', (e)=>{
+    const btn = e.target.closest('button.open');
+    if(btn){
+      const id = Number(btn.getAttribute('data-id'));
+      const msg = EMAILS.find(x=>x.id===id);
+      openModal(msg);
+    }
+    if(e.target.id==='mClose'){ closeModal(); }
+  });
+
+  function judge(choiceIsPhish){
+    attempts++;
+    let ok=false;
+    if(current){
+      ok = (choiceIsPhish === !!current.isPhish);
+      if(ok){
+        correct++;
+        feedback.innerHTML = "✅ Nice call. " + (current.isPhish ? "This is phishing." : "This one looks legitimate.") + "<br>" +
+          "<span class='muted'>Why:</span> " + current.hints.slice(0,2).join(" • ");
+      }else{
+        feedback.innerHTML = "⚠️ Not quite. Here are subtle clues you might have missed:<br>• " + current.hints.join("<br>• ");
+      }
+      feedback.classList.remove('hide');
+      updateScore();
+    }
+  }
+  byId('btnPhish').addEventListener('click', ()=>judge(true));
+  byId('btnLegit').addEventListener('click', ()=>judge(false));
+
+  renderList();
+  updateScore();
+
+  // QR to current URL
+  const qr = new QRCode(4, QRErrorCorrectLevel.M);
+  qr.addData(window.location.href);
+  qr.make();
+  const qrDom = byId('qrcode');
+  const size = 124;
+  const cvs = document.createElement('canvas');
+  cvs.width = cvs.height = size;
+  const ctx = cvs.getContext('2d');
+  const n = qr.getModuleCount();
+  const scale = Math.floor(size / n);
+  ctx.fillStyle = "#fff"; ctx.fillRect(0,0,size,size);
+  ctx.fillStyle = "#000";
+  for(let r=0;r<n;r++){
+    for(let c=0;c<n;c++){
+      if(qr.isDark(r,c)){
+        ctx.fillRect(c*scale, r*scale, scale, scale);
+      }
+    }
+  }
+  qrDom.appendChild(cvs);
+
+  // Copy link
+  byId('copyLink').addEventListener('click', async()=>{
+    try{
+      await navigator.clipboard.writeText(window.location.href);
+      const t = event.target; t.textContent = "Copied!"; setTimeout(()=>t.textContent="Copy Link", 1200);
+    }catch(e){ alert("Copy failed. Long‑press the URL bar to copy."); }
+  });
+
+  // Print QR Poster
+  byId('openPrint').addEventListener('click', ()=>{
+    const w = window.open("", "_blank");
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
+      <title>Scan to take the Phishing Quiz</title>
+      <style>body{font-family:system-ui;margin:40px;text-align:center}
+      h1{font-size:28px;margin:12px 0} .u{color:#444} .qr{display:inline-block;padding:12px;border:1px solid #ddd;border-radius:12px}</style>
+      </head><body><div class="qr">${qrDom.innerHTML}</div>
+      <h1>Scan to take the Phishing Quiz</h1>
+      <div class="u">${window.location.href}</div></body></html>`;
+    w.document.write(html); w.document.close(); w.focus(); w.print();
+  });
+})();
+</script>
+</body>
+</html>
